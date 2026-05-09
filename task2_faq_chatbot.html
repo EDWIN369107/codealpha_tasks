@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AskBot — AI FAQ Chatbot</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  /* ─── Reset & Base ─── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #f6f4f0;
+    --bg-dark:     #1a1814;
+    --card:        #ffffff;
+    --card-dark:   #242018;
+    --bot-bubble:  #ffffff;
+    --user-bubble: #1a1814;
+    --accent:      #e8610a;
+    --accent-pale: #fdf0e8;
+    --text:        #1a1814;
+    --muted:       #8a857d;
+    --border:      #e5e0d8;
+    --radius:      20px;
+    --radius-sm:   12px;
+    --font-head:   'Syne', sans-serif;
+    --font-body:   'Inter', sans-serif;
+  }
+
+  html { font-size: 16px; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    grid-template-rows: 100vh;
+    overflow: hidden;
+  }
+
+  @media (max-width: 700px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .sidebar { height: auto; overflow: visible; border-right: none; border-bottom: 1px solid var(--border); }
+    .chat-area { height: calc(100vh - 220px); }
+  }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    background: var(--card);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 2rem 1.5rem;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 2rem;
+  }
+
+  .brand-icon {
+    width: 38px; height: 38px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .brand-name {
+    font-family: var(--font-head);
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+
+  .sidebar-section {
+    margin-bottom: 2rem;
+  }
+
+  .sidebar-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+  }
+
+  /* Topic list */
+  .topic-list { display: flex; flex-direction: column; gap: 4px; }
+
+  .topic-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-align: left;
+    width: 100%;
+    font-weight: 400;
+  }
+
+  .topic-btn:hover { background: var(--bg); color: var(--text); }
+
+  .topic-btn.active {
+    background: var(--accent-pale);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .topic-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  /* FAQ list in sidebar */
+  .faq-list { display: flex; flex-direction: column; gap: 4px; }
+
+  .faq-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-align: left;
+    width: 100%;
+    line-height: 1.4;
+  }
+
+  .faq-item:hover { background: var(--bg); color: var(--text); }
+
+  /* Algo info */
+  .algo-card {
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    padding: 1rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-top: auto;
+    border: 1px solid var(--border);
+  }
+
+  .algo-card strong { color: var(--text); font-weight: 500; }
+
+  /* ─── Chat area ─── */
+  .chat-area {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  /* Chat header */
+  .chat-header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .chat-topic-badge {
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 2px rgba(34,197,94,0.2);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(34,197,94,0.2); }
+    50%       { box-shadow: 0 0 0 4px rgba(34,197,94,0.1); }
+  }
+
+  .chat-header-title {
+    font-family: var(--font-head);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .chat-header-sub {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .clear-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+
+  .clear-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-pale); }
+
+  /* ─── Message window ─── */
+  .msg-window {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    scroll-behavior: smooth;
+  }
+
+  /* Message wrappers */
+  .msg-wrap { display: flex; gap: 10px; align-items: flex-end; max-width: 80%; }
+  .msg-wrap.bot  { align-self: flex-start; }
+  .msg-wrap.user { align-self: flex-end; flex-direction: row-reverse; max-width: 70%; }
+
+  /* Avatars */
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .bot-avatar  { background: var(--accent); font-size: 16px; }
+  .user-avatar { background: var(--text); color: #fff; font-size: 12px; font-weight: 500; font-family: var(--font-head); }
+
+  /* Bubbles */
+  .bubble-col { display: flex; flex-direction: column; gap: 4px; }
+
+  .bubble {
+    padding: 12px 16px;
+    border-radius: 18px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    position: relative;
+  }
+
+  .msg-wrap.bot .bubble {
+    background: var(--bot-bubble);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+
+  .msg-wrap.user .bubble {
+    background: var(--user-bubble);
+    color: #f6f4f0;
+    border-bottom-right-radius: 4px;
+  }
+
+  /* Confidence bar */
+  .confidence-bar {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border);
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .confidence-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.6s ease;
+  }
+
+  .confidence-label {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Source FAQ reference */
+  .faq-ref {
+    background: var(--accent-pale);
+    border: 1px solid rgba(232,97,10,0.15);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-top: 8px;
+    font-size: 0.78rem;
+    color: var(--accent);
+  }
+
+  .faq-ref-label { font-weight: 500; margin-bottom: 2px; color: var(--accent); opacity: 0.7; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .faq-ref-q { color: var(--text); }
+
+  /* Quick suggestions */
+  .suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+  .sugg-chip {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: all 0.18s;
+  }
+
+  .sugg-chip:hover { background: var(--accent-pale); border-color: rgba(232,97,10,0.3); color: var(--accent); }
+
+  /* Typing indicator */
+  .typing-wrap { display: flex; gap: 10px; align-items: flex-end; }
+
+  .typing-bubble {
+    background: var(--bot-bubble);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    border-bottom-left-radius: 4px;
+    padding: 14px 18px;
+    display: flex; gap: 5px; align-items: center;
+  }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: bounce 1.2s infinite;
+  }
+
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-7px); }
+  }
+
+  /* Timestamp */
+  .timestamp { font-size: 10px; color: var(--muted); padding: 0 4px; }
+
+  /* ─── Input area ─── */
+  .input-area {
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    flex-shrink: 0;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .input-wrap {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    transition: border-color 0.2s;
+  }
+
+  .input-wrap:focus-within { border-color: var(--accent); }
+
+  .input-wrap input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    color: var(--text);
+    padding: 12px 0;
+    line-height: 1.4;
+  }
+
+  .input-wrap input::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 44px; height: 44px;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: #fff;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+
+  .send-btn:hover:not(:disabled) { background: #c9520a; transform: scale(1.05); }
+  .send-btn:active:not(:disabled) { transform: scale(0.97); }
+  .send-btn:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; }
+
+  .hint-row {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* ─── Animations ─── */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-wrap, .typing-wrap {
+    animation: slideIn 0.25s ease both;
+  }
+
+  /* Scrollbar */
+  .msg-window::-webkit-scrollbar { width: 4px; }
+  .msg-window::-webkit-scrollbar-track { background: transparent; }
+  .msg-window::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .sidebar::-webkit-scrollbar { width: 3px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); }
+</style>
+</head>
+<body>
+
+<!-- ─── Sidebar ─── -->
+<aside class="sidebar" role="complementary" aria-label="Topics and FAQ list">
+
+  <div class="brand">
+    <div class="brand-icon">🤖</div>
+    <span class="brand-name">AskBot</span>
+  </div>
+
+  <div class="sidebar-section">
+    <p class="sidebar-label">Topics</p>
+    <div class="topic-list" id="topic-list">
+      <button class="topic-btn active" data-topic="tech">
+        <span class="topic-icon">💻</span> Tech Support
+      </button>
+      <button class="topic-btn" data-topic="ecommerce">
+        <span class="topic-icon">🛒</span> E-Commerce
+      </button>
+      <button class="topic-btn" data-topic="health">
+        <span class="topic-icon">🩺</span> Health & Wellness
+      </button>
+      <button class="topic-btn" data-topic="finance">
+        <span class="topic-icon">💳</span> Banking & Finance
+      </button>
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <p class="sidebar-label">FAQ Library</p>
+    <div class="faq-list" id="faq-list"></div>
+  </div>
+
+  <div class="algo-card">
+    <strong>How it works</strong><br/>
+    Uses <strong>TF-IDF cosine similarity</strong> to match your query to the closest FAQ, then sends both the question and the matched FAQ to <strong>Claude AI</strong> for a natural, contextual answer.
+  </div>
+
+</aside>
+
+<!-- ─── Chat area ─── -->
+<main class="chat-area" role="main">
+
+  <header class="chat-header">
+    <div class="chat-topic-badge">
+      <div class="status-dot"></div>
+      <div>
+        <p class="chat-header-title" id="header-title">Tech Support</p>
+        <p class="chat-header-sub">AI-powered FAQ assistant</p>
+      </div>
+    </div>
+    <button class="clear-btn" id="clear-btn">Clear chat</button>
+  </header>
+
+  <div class="msg-window" id="msg-window" aria-live="polite" aria-label="Chat messages"></div>
+
+  <div class="input-area">
+    <div class="input-row">
+      <div class="input-wrap">
+        <input type="text" id="user-input" placeholder="Ask me anything…" autocomplete="off" aria-label="Type your question" />
+      </div>
+      <button class="send-btn" id="send-btn" disabled aria-label="Send message">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <path d="M16 9L2 2l3 7-3 7 14-7z" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+    <p class="hint-row">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1a5 5 0 100 10A5 5 0 006 1zm0 3v3m0 2v.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      Press <kbd>Enter</kbd> to send &nbsp;·&nbsp; Powered by Claude AI
+    </p>
+  </div>
+
+</main>
+
+
+<!-- ─── JavaScript ─── -->
+<script>
+// ═══════════════════════════════════════════════════════════
+//  FAQ DATA — all topics with questions and answers
+// ═══════════════════════════════════════════════════════════
+const FAQ_DB = {
+  tech: {
+    label: 'Tech Support',
+    icon: '💻',
+    faqs: [
+      { q: "How do I reset my password?",            a: "Go to Settings → Account → Reset Password. Enter your registered email and click 'Send Reset Link'. Check your inbox — the link expires in 30 minutes. If you don't see the email, check your spam folder." },
+      { q: "Why is the app running slowly?",          a: "Slow performance is typically caused by low device storage or RAM. Try these steps: 1) Clear the app cache in Settings, 2) Close background apps, 3) Restart your device. If it persists after reinstalling, contact support." },
+      { q: "How do I contact customer support?",     a: "Our support team is available 24/7 via: Live chat on the website, Email at support@company.com, Phone: 1-800-555-0100 (Mon-Fri 9AM-6PM EST). Average response time is under 2 hours." },
+      { q: "How do I update the software?",          a: "Open the app → Settings → About → Check for Updates. If available, tap 'Download & Install'. Keep your device plugged in. Updates typically take 3–10 minutes. Don't close the app during the process." },
+      { q: "Can I use the app offline?",             a: "Yes! Core features work offline — your data syncs automatically when you reconnect. Features requiring internet: cloud backup, real-time collaboration, push notifications, and live data feeds." },
+      { q: "How do I delete my account?",            a: "Account deletion is permanent. Go to Settings → Account → Delete Account. You'll receive a confirmation email. All data is removed within 30 days per our privacy policy. Export your data first from Settings → Export." },
+      { q: "Is my data secure?",                     a: "We use 256-bit AES encryption for stored data and TLS 1.3 for data in transit. We are SOC 2 Type II certified, GDPR compliant, and never sell your personal data. Regular third-party security audits are conducted." },
+      { q: "How many devices can I use?",            a: "Standard plan: 3 simultaneous devices. Pro plan: unlimited devices. Enterprise: configurable per seat. Manage devices under Settings → Devices. Removing an old device instantly revokes its access." },
+      { q: "How do I enable two-factor authentication?", a: "Go to Settings → Security → Two-Factor Authentication → Enable. Choose SMS, authenticator app (recommended), or hardware key. We recommend Google Authenticator or Authy for the best security." },
+      { q: "Why am I not receiving notifications?",  a: "Check: 1) App notification permissions in device settings, 2) Do Not Disturb mode is off, 3) Notifications are enabled in app Settings → Notifications. If still not working, reinstall the app and re-enable permissions." }
+    ],
+    suggestions: ["Reset my password", "App is slow", "Is my data safe?", "Two-factor authentication"]
+  },
+  ecommerce: {
+    label: 'E-Commerce',
+    icon: '🛒',
+    faqs: [
+      { q: "How do I track my order?",               a: "Once shipped, you receive a tracking email with a direct link. Alternatively, log in → My Orders → click 'Track' next to the order. Real-time GPS tracking is available for orders within 50 miles of our warehouse." },
+      { q: "What is your return policy?",            a: "30-day returns for unused items in original packaging. Process: My Orders → Return Item → select reason → print free prepaid label. Refunds process within 5–7 business days after we receive the item. Digital products are non-refundable." },
+      { q: "How long does shipping take?",           a: "Standard: 5–7 business days (free over ₹999). Express: 2–3 days. Overnight: next business day if ordered before 2PM. International: 10–20 days depending on destination. Estimated delivery is shown at checkout." },
+      { q: "Can I change or cancel my order?",       a: "Orders can be modified or cancelled within 1 hour of placement via My Orders → Cancel/Edit. After processing begins, cancellation isn't possible but you can return once received. Contact support immediately for urgent changes." },
+      { q: "Do you offer discount codes?",           a: "Yes! New customers get 10% off with WELCOME10. Subscribe to our newsletter for weekly deals. Check the Offers page for seasonal sales. Student discount: 15% off with valid ID. Codes are entered at checkout under 'Promo Code'." },
+      { q: "Is it safe to save my card details?",   a: "Absolutely. We use PCI-DSS Level 1 compliant tokenized payment storage. Your full card number is never stored on our servers — only an encrypted token. We are audited annually by Visa and Mastercard." },
+      { q: "How do I apply a coupon code?",         a: "Add items to cart → Proceed to Checkout → enter code in the 'Promo Code' field → click Apply. Discounts show before payment. Only one code per order. Codes are case-sensitive. Check the expiry date on your code." },
+      { q: "What payment methods are accepted?",    a: "We accept: Visa, Mastercard, Amex, Diners (credit/debit), PayPal, Apple Pay, Google Pay, UPI (PhonePe, GPay, Paytm), Net Banking (50+ banks), EMI (0% on select cards), and Cash on Delivery in select pincodes." },
+      { q: "My order arrived damaged, what do I do?", a: "We're sorry! Take photos of the damage immediately. Go to My Orders → Report Issue → upload photos. We'll send a replacement or issue a full refund within 24 hours without requiring you to return the item." },
+      { q: "Do you ship internationally?",          a: "Yes, we ship to 40+ countries. International orders: shipping calculated at checkout, duties/customs fees are the buyer's responsibility, tracking available, delivery in 10–20 business days. Some items are restricted to domestic shipping only." }
+    ],
+    suggestions: ["Track my order", "Return policy", "Payment methods", "International shipping"]
+  },
+  health: {
+    label: 'Health & Wellness',
+    icon: '🩺',
+    faqs: [
+      { q: "How many calories should I eat per day?",  a: "Calorie needs depend on age, sex, height, weight, and activity level. General estimates: Sedentary adult women: 1,600–2,000 kcal; men: 2,000–2,600 kcal. Active individuals need 20–30% more. Use a TDEE calculator for personalized numbers. Consult a dietitian for medical conditions." },
+      { q: "How much water should I drink daily?",    a: "The standard recommendation is 8 glasses (2 litres) per day, but individual needs vary. A better guide: drink 30–35ml per kg of body weight. Increase intake during exercise, hot weather, or illness. Check urine colour — pale yellow indicates adequate hydration." },
+      { q: "What are the benefits of daily exercise?", a: "Regular exercise: reduces risk of heart disease, diabetes, and certain cancers; improves mood through endorphin release; strengthens muscles and bones; improves sleep quality; boosts cognitive function; helps maintain healthy weight. Even 30 minutes of brisk walking daily makes a significant difference." },
+      { q: "How do I improve my sleep quality?",     a: "Evidence-based tips: maintain consistent sleep/wake times (even weekends); keep bedroom dark, quiet, and cool (16–18°C); avoid screens 1 hour before bed (blue light disrupts melatonin); limit caffeine after 2PM; avoid heavy meals within 3 hours of sleep. Aim for 7–9 hours." },
+      { q: "Is intermittent fasting safe?",          a: "IF is safe for most healthy adults and has research-backed benefits for weight management and metabolic health. Common protocols: 16:8 (fast 16h, eat 8h) or 5:2 (normal eating 5 days, 500 kcal on 2 days). Avoid if pregnant, under 18, history of eating disorders, or with certain conditions — always consult your doctor first." },
+      { q: "What vitamins should I take?",          a: "Rather than guessing, get a blood test first. Commonly deficient nutrients globally: Vitamin D3 (especially if indoors often), Vitamin B12 (especially if vegetarian/vegan), Magnesium (most people are deficient), Iron (especially women). Omega-3 is beneficial for most. Avoid mega-dosing fat-soluble vitamins (A, D, E, K)." },
+      { q: "How do I manage stress naturally?",     a: "Effective evidence-based techniques: daily aerobic exercise (most potent); mindfulness meditation (10–20 min/day, apps like Headspace help); deep diaphragmatic breathing (4-7-8 technique); strong social connections; nature exposure; limit news/social media; adequate sleep is foundational. If severe, consider CBT therapy." },
+      { q: "What is a healthy resting heart rate?", a: "Normal resting heart rate (RHR) for adults: 60–100 bpm. Athletes may have 40–60 bpm due to cardiac efficiency. Measure RHR first thing in the morning before getting up. Consistently above 100 bpm (tachycardia) or below 40 bpm warrants a doctor's evaluation." },
+      { q: "How do I lose weight healthily?",       a: "Sustainable weight loss = calorie deficit + adequate protein + resistance training. Aim for 0.5–1kg/week loss (no more — rapid loss causes muscle loss). Prioritise whole foods, fibre, and protein. Avoid extreme restriction. Sleep and stress management are crucial — cortisol promotes fat storage." },
+      { q: "How much protein do I need daily?",     a: "General guidelines: sedentary adults: 0.8g/kg body weight; active individuals: 1.2–1.6g/kg; athletes or those building muscle: 1.6–2.2g/kg. Example: 70kg active person needs ~112–154g protein/day. Spread intake across meals for optimal muscle protein synthesis." }
+    ],
+    suggestions: ["Daily water intake", "Improve sleep quality", "Intermittent fasting", "How much protein?"]
+  },
+  finance: {
+    label: 'Banking & Finance',
+    icon: '💳',
+    faqs: [
+      { q: "How do I block a lost or stolen card?",    a: "Immediately: 1) Call the 24/7 helpline on the back of your card, 2) Use the mobile banking app (Cards → Manage → Block Card), 3) Visit any branch with ID. Blocking is instant. You can unblock within 24 hours if found, or request a replacement card (delivered in 3–5 working days)." },
+      { q: "How do I increase my credit card limit?",  a: "You can request a limit increase via the app (Cards → Credit Limit → Request Increase), online banking, or by calling customer care. Requirements: 6+ months account history, good repayment record, income proof. We review credit score, income, and existing obligations. Decision in 2–5 working days." },
+      { q: "What is IFSC code and where do I find it?", a: "IFSC (Indian Financial System Code) is an 11-character code identifying a specific bank branch for electronic transfers. Find it on: your cheque leaf, passbook, bank's website branch locator, or the RBI website. Format: first 4 chars = bank code, 5th = 0, last 6 = branch code." },
+      { q: "How do I set up a recurring deposit?",    a: "Set up via mobile app: Accounts → New Deposit → Recurring Deposit. Choose amount (min ₹100/month), tenure (6 months to 10 years), and auto-debit date. Current interest rates range from 5.5–7.5% p.a. TDS applies if annual interest exceeds ₹40,000." },
+      { q: "What is the daily UPI transaction limit?", a: "Standard UPI limit: ₹1 lakh per transaction, ₹1 lakh per day (most banks). Some banks offer higher limits for verified accounts. NPCI sets the ceiling at ₹2 lakhs for certain categories. Peer-to-peer limits may differ from merchant payments. Check your bank's app for your specific limits." },
+      { q: "How do I dispute a wrong transaction?",   a: "Report within 3 days for fastest resolution. Steps: Mobile app → Statements → select transaction → Report Dispute → fill form. Alternatively call the helpline. For UPI: use PhonePe/GPay app to raise dispute directly. Banks must resolve within 10 working days per RBI guidelines." },
+      { q: "What documents are needed to open an account?", a: "KYC documents required: Identity proof (Aadhaar, PAN, Passport, Voter ID — any one), Address proof (Aadhaar, utility bill, bank statement — any one), Recent passport-sized photograph, PAN card (mandatory for transactions above ₹50,000). Zero-balance savings accounts available with just Aadhaar and PAN." },
+      { q: "How do I calculate loan EMI?",            a: "EMI = P × r × (1+r)^n / [(1+r)^n - 1], where P = principal, r = monthly interest rate (annual rate ÷ 12), n = tenure in months. Example: ₹5L loan at 10% p.a. for 5 years = EMI of ₹10,624. Use our EMI calculator in the app for instant calculations including amortisation schedule." },
+      { q: "Is mobile banking safe?",                 a: "Mobile banking uses multi-layered security: 128-bit SSL encryption, two-factor authentication, biometric login, device binding, and real-time fraud detection. Best practices: never share OTP/PIN with anyone (even bank staff), use official app only, enable transaction alerts, use secure Wi-Fi. Banks have zero liability policy for unauthorised transactions if reported promptly." },
+      { q: "What is the difference between NEFT, RTGS, and IMPS?", a: "NEFT: batch processing, any amount, Mon-Sat (cleared in 30 min – 2 hrs), free. RTGS: real-time, minimum ₹2 lakhs, business hours only, free. IMPS: instant 24/7/365, up to ₹5 lakhs, minimal fees (₹2.5–25). For urgent transfers use IMPS/RTGS; for large-value same-day use RTGS; for routine use NEFT/IMPS." }
+    ],
+    suggestions: ["Block my card", "UPI limit", "Dispute transaction", "NEFT vs RTGS vs IMPS"]
+  }
+};
+
+// ═══════════════════════════════════════════════════════════
+//  NLP — TF-IDF cosine similarity (client-side matching)
+// ═══════════════════════════════════════════════════════════
+
+// Tokenise: lowercase, remove punctuation, split
+function tokenize(text) {
+  return text.toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(t => t.length > 1 && !STOP_WORDS.has(t));
+}
+
+// Stop words to filter out
+const STOP_WORDS = new Set([
+  'a','an','the','is','it','in','on','at','to','of','for','and','or','but',
+  'i','my','me','we','you','your','how','what','when','where','why','do',
+  'does','did','can','could','will','would','should','have','has','had',
+  'be','am','are','was','were','get','got','this','that','with','from',
+  'not','no','yes','please','help','need','want','about','just','there'
+]);
+
+// Term frequency vector
+function tfVector(tokens) {
+  const tf = {};
+  tokens.forEach(t => { tf[t] = (tf[t] || 0) + 1; });
+  return tf;
+}
+
+// Cosine similarity between two TF vectors
+function cosineSim(a, b) {
+  let dot = 0, magA = 0, magB = 0;
+  const allKeys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  allKeys.forEach(k => {
+    const av = a[k] || 0, bv = b[k] || 0;
+    dot  += av * bv;
+    magA += av * av;
+    magB += bv * bv;
+  });
+  return dot / (Math.sqrt(magA) * Math.sqrt(magB) + 1e-9);
+}
+
+// Find best matching FAQ using TF-IDF cosine similarity
+function findBestMatch(query, topic) {
+  const faqs = FAQ_DB[topic].faqs;
+  const qTokens = tokenize(query);
+  const qVec    = tfVector(qTokens);
+
+  let best = null, bestScore = 0;
+
+  faqs.forEach(faq => {
+    // Weight question more than answer for matching
+    const qDoc   = tokenize(faq.q + ' ' + faq.q + ' ' + faq.a); // Q appears twice
+    const faqVec = tfVector(qDoc);
+    const score  = cosineSim(qVec, faqVec);
+    if (score > bestScore) { bestScore = score; best = faq; }
+  });
+
+  return { faq: best, score: bestScore };
+}
+
+// ═══════════════════════════════════════════════════════════
+//  DOM refs
+// ═══════════════════════════════════════════════════════════
+const msgWindow   = document.getElementById('msg-window');
+const userInput   = document.getElementById('user-input');
+const sendBtn     = document.getElementById('send-btn');
+const clearBtn    = document.getElementById('clear-btn');
+const headerTitle = document.getElementById('header-title');
+const topicList   = document.getElementById('topic-list');
+const faqList     = document.getElementById('faq-list');
+
+let currentTopic = 'tech';
+
+// ═══════════════════════════════════════════════════════════
+//  Rendering helpers
+// ═══════════════════════════════════════════════════════════
+function now() {
+  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function addBotMsg({ text, confidence, matchedFaq, suggestions }) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap bot';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar bot-avatar';
+  avatar.textContent = '🤖';
+
+  const col = document.createElement('div');
+  col.className = 'bubble-col';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+
+  // Confidence bar
+  if (confidence !== undefined) {
+    const pct = Math.min(Math.round(confidence * 100), 100);
+    const bar = document.createElement('div');
+    bar.className = 'confidence-bar';
+    bar.innerHTML = `<div class="confidence-fill" style="width:0%"></div>`;
+    const lbl = document.createElement('div');
+    lbl.className = 'confidence-label';
+    lbl.innerHTML = `<span>Match confidence</span><span>${pct}%</span>`;
+    bubble.appendChild(bar);
+    bubble.appendChild(lbl);
+    setTimeout(() => { bar.querySelector('.confidence-fill').style.width = pct + '%'; }, 80);
+
+    // Show matched FAQ reference if confidence is decent
+    if (matchedFaq && pct > 20) {
+      const ref = document.createElement('div');
+      ref.className = 'faq-ref';
+      ref.innerHTML = `<div class="faq-ref-label">Matched FAQ</div><div class="faq-ref-q">${matchedFaq.q}</div>`;
+      bubble.appendChild(ref);
+    }
+  }
+
+  // Suggestion chips
+  if (suggestions && suggestions.length) {
+    const sugDiv = document.createElement('div');
+    sugDiv.className = 'suggestions';
+    suggestions.forEach(s => {
+      const chip = document.createElement('button');
+      chip.className = 'sugg-chip';
+      chip.textContent = s;
+      chip.onclick = () => { userInput.value = s; handleSend(); };
+      sugDiv.appendChild(chip);
+    });
+    bubble.appendChild(sugDiv);
+  }
+
+  const ts = document.createElement('div');
+  ts.className = 'timestamp';
+  ts.textContent = now();
+
+  col.appendChild(bubble);
+  col.appendChild(ts);
+  wrap.appendChild(avatar);
+  wrap.appendChild(col);
+  msgWindow.appendChild(wrap);
+  scroll();
+}
+
+function addUserMsg(text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap user';
+
+  const col = document.createElement('div');
+  col.className = 'bubble-col';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+
+  const ts = document.createElement('div');
+  ts.className = 'timestamp';
+  ts.style.textAlign = 'right';
+  ts.textContent = now();
+
+  col.appendChild(bubble);
+  col.appendChild(ts);
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar user-avatar';
+  avatar.textContent = 'U';
+
+  wrap.appendChild(col);
+  wrap.appendChild(avatar);
+  msgWindow.appendChild(wrap);
+  scroll();
+}
+
+function addTyping() {
+  const wrap = document.createElement('div');
+  wrap.className = 'typing-wrap';
+  wrap.id = 'typing-indicator';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar bot-avatar';
+  avatar.textContent = '🤖';
+
+  const bub = document.createElement('div');
+  bub.className = 'typing-bubble';
+  bub.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+
+  wrap.appendChild(avatar);
+  wrap.appendChild(bub);
+  msgWindow.appendChild(wrap);
+  scroll();
+  return wrap;
+}
+
+function scroll() {
+  setTimeout(() => { msgWindow.scrollTop = msgWindow.scrollHeight; }, 30);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Claude AI call
+// ═══════════════════════════════════════════════════════════
+async function getAIAnswer(userQ, topic, matchedFaq) {
+  const db = FAQ_DB[topic];
+
+  // Build context: all FAQs + best match highlighted
+  const faqContext = db.faqs.map((f, i) => `Q${i+1}: ${f.q}\nA${i+1}: ${f.a}`).join('\n\n');
+
+  const systemPrompt = `You are a helpful, friendly ${db.label} FAQ assistant called AskBot. 
+You have access to a curated FAQ database. When a user asks a question:
+1. Use the FAQ database as your primary knowledge source.
+2. If a close match is found, use its answer as the foundation but phrase it naturally and conversationally.
+3. If no close match exists, provide a helpful general answer and mention what related topics you can help with.
+4. Keep answers concise (2-4 sentences) but complete.
+5. Be warm, professional, and empathetic.
+6. Never mention "FAQ database" or "Q1/Q2" directly — just answer naturally.
+
+FAQ Knowledge Base:
+${faqContext}
+
+${matchedFaq ? `\nMost relevant FAQ identified: "${matchedFaq.q}"` : ''}`;
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userQ }]
+    })
+  });
+
+  const data = await resp.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content.map(b => b.text || '').join('').trim();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Message handling
+// ═══════════════════════════════════════════════════════════
+async function handleSend() {
+  const q = userInput.value.trim();
+  if (!q) return;
+
+  userInput.value = '';
+  sendBtn.disabled = true;
+  addUserMsg(q);
+
+  const typing = addTyping();
+
+  try {
+    // Step 1: NLP matching (client-side)
+    const { faq, score } = findBestMatch(q, currentTopic);
+
+    // Step 2: Claude AI response
+    const aiText = await getAIAnswer(q, currentTopic, faq);
+
+    typing.remove();
+
+    addBotMsg({
+      text: aiText,
+      confidence: Math.min(score * 2.5, 1),   // Normalize score to 0–1
+      matchedFaq: faq,
+      suggestions: []
+    });
+
+  } catch (err) {
+    typing.remove();
+    addBotMsg({ text: 'Sorry, I encountered an error reaching the AI. Please try again. (' + err.message + ')' });
+  } finally {
+    sendBtn.disabled = false;
+    userInput.focus();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Topic switching
+// ═══════════════════════════════════════════════════════════
+function switchTopic(topic) {
+  currentTopic = topic;
+
+  // Update sidebar
+  document.querySelectorAll('.topic-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.topic === topic);
+  });
+
+  // Update header
+  headerTitle.textContent = FAQ_DB[topic].label;
+
+  // Update FAQ list in sidebar
+  renderFAQList(topic);
+
+  // Clear chat and greet
+  msgWindow.innerHTML = '';
+  greet(topic);
+}
+
+function renderFAQList(topic) {
+  faqList.innerHTML = '';
+  FAQ_DB[topic].faqs.slice(0, 6).forEach(faq => {
+    const btn = document.createElement('button');
+    btn.className = 'faq-item';
+    btn.textContent = faq.q;
+    btn.onclick = () => { userInput.value = faq.q; handleSend(); };
+    faqList.appendChild(btn);
+  });
+}
+
+function greet(topic) {
+  const db = FAQ_DB[topic];
+  addBotMsg({
+    text: `Hi! 👋 I'm your ${db.label} assistant. I use NLP to match your questions to our FAQ database, then Claude AI gives you a natural, complete answer.\n\nWhat can I help you with today?`,
+    suggestions: db.suggestions
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Event listeners
+// ═══════════════════════════════════════════════════════════
+userInput.addEventListener('input', () => {
+  sendBtn.disabled = userInput.value.trim() === '';
+});
+
+userInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !sendBtn.disabled) handleSend();
+});
+
+sendBtn.addEventListener('click', handleSend);
+
+clearBtn.addEventListener('click', () => {
+  msgWindow.innerHTML = '';
+  greet(currentTopic);
+});
+
+topicList.addEventListener('click', e => {
+  const btn = e.target.closest('.topic-btn');
+  if (btn && btn.dataset.topic) switchTopic(btn.dataset.topic);
+});
+
+// ═══════════════════════════════════════════════════════════
+//  Init
+// ═══════════════════════════════════════════════════════════
+renderFAQList('tech');
+greet('tech');
+</script>
+</body>
+</html>
